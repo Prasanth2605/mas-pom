@@ -1,0 +1,55 @@
+from playwright.sync_api import sync_playwright
+import json
+
+
+API_URL = "https://www.mas.gov.sg/api/v1/qdssearch?rows=1&start=0&q="
+
+def test_api():
+    with sync_playwright() as p:
+        # Create API request context
+        request = p.request.new_context(
+            extra_http_headers={
+                "Accept": "application/json"
+            }
+        )
+
+        print(f"Calling API: {API_URL}")
+
+        # Send GET request
+        response = request.get(API_URL)
+
+        # Validate status code
+        print(f"Status Code: {response.status}")
+
+        if response.status == 200:
+            print("API call successful")
+
+            # Read JSON response
+            data = response.json()
+
+            # Print first item
+            print("\nFirst Record:")
+            print(json.dumps(data[0], indent=4))
+
+            # Save response to file
+            with open("api_response.json", "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=4)
+
+            print("\n Response saved to api_response.json")
+
+            #validation
+            assert isinstance(data, list), "Response is not a list"
+            assert len(data) > 0, "Response is empty"
+
+            print("Validation Passed")
+
+        else:
+            print(f"API call failed: {response.status}")
+            print(response.text())
+
+        # Cleanup
+        request.dispose()
+
+
+if __name__ == "__main__":
+    test_api()

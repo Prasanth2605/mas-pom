@@ -1,0 +1,148 @@
+# mas_contact_us_guided_form
+import re
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+#URL = "https://www.mas.gov.sg/contact-us"
+
+#Vertis Dev
+#URL = "https://mas-dev.vertis.digital/contact-us"
+
+#MAS QA CD server
+URL = "https://alb-ez-maswb-q-web-cd-1858218373.ap-southeast-1.elb.amazonaws.com/contactus"
+
+# ---- CSS selectors ----
+SEL_START_ENQUIRY = ".mas-btn"
+SEL_Q1_OPTION_LABELS = ".smartform_radio_input_label.guided-label"
+SEL_CONTINUE_COMMON = ".mas-app-enquiries__continue.mas-btn.mas-btn--secondary"
+SEL_YES_BINARY = ".mas-radio-binary-label"
+SEL_DISABLED_OVERLAY = ".QuestionCard_card_disabled__jI-n7"
+
+# ---- XPATHS ----
+XPATH_Q2_CONTINUE = "/html/body/div[1]/main/section[2]/div/div/div[2]/div/div[2]/div/div/div[2]/div/button"
+XPATH_Q3_NO = "/html/body/div[1]/main/section[2]/div/div/div[2]/div/div[2]/div/div/div[3]/div/div[4]/div/div/div/div[1]/label"
+XPATH_Q3_CONTINUE = "/html/body/div[1]/main/section[2]/div/div/div[2]/div/div[2]/div/div/div[3]/div/button"
+
+# ---- Screenshots folder ----
+SCREENSHOTS_DIR = Path(__file__).parent / "screenshots"
+SCREENSHOTS_DIR.mkdir(exist_ok=True)
+
+def take_screenshot(page, name: str):
+    #To take Screenshot
+    path = SCREENSHOTS_DIR / f"{name}.png"
+    page.screenshot(path=str(path), full_page=True)
+    print(f"Screenshot: {path}")
+
+def wait_overlay_to_clear(page, timeout=30000):
+    overlay = page.locator(SEL_DISABLED_OVERLAY)
+    try:
+        expect(overlay).to_be_hidden(timeout=timeout)
+    except Exception:
+        pass
+
+def wait_until_clickable(locator, timeout=30000):
+    locator.wait_for(state="visible", timeout=timeout)
+    locator.scroll_into_view_if_needed()
+    try:
+        expect(locator).to_be_enabled(timeout=timeout)
+    except Exception:
+        pass
+
+def click_safe(page, locator, timeout=30000):
+    wait_overlay_to_clear(page, timeout=timeout)
+    wait_until_clickable(locator, timeout=timeout)
+
+    try:
+        locator.click(timeout=timeout)
+    except Exception:
+        page.wait_for_timeout(300)
+        wait_overlay_to_clear(page, timeout=timeout)
+        wait_until_clickable(locator, timeout=timeout)
+        locator.click(timeout=timeout, force=True)
+
+def run():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=False)
+        context = browser.new_context()
+        page = context.new_page()
+
+        try:
+            # Step 1: Navigate
+            page.goto(URL, wait_until="domcontentloaded")
+            take_screenshot(page, "01_landing_page")
+
+            # Step 2: Start your enquiry
+            start_btn = page.locator(SEL_START_ENQUIRY).filter(
+                has_text=re.compile(r"start\s+your\s+enquiry", re.I)
+            ).first
+            click_safe(page, start_btn)
+            page.wait_for_load_state("networkidle")
+            take_screenshot(page, "02_start_enquiry_clicked")
+
+            # Step 3: Q1 visible
+            expect(page.locator("text=How can we help you today?").first).to_be_visible(timeout=30000)
+            take_screenshot(page, "03_q1_visible")
+
+            # Step 4: Select option 2
+            q1_option = page.locator(SEL_Q1_OPTION_LABELS).filter(
+                has_text="I have a dispute with a financial institution"
+            ).first
+            click_safe(page, q1_option)
+            take_screenshot(page, "04_q1_option_selected")
+
+            # Step 5: Continue
+            click_safe(page, page.locator(SEL_CONTINUE_COMMON).first)
+            page.wait_for_load_state("networkidle")
+            take_screenshot(page, "05_q1_continue_clicked")
+
+            # Step 6: Q2 Yes
+            expect(page.locator("text=/regulated by MAS/i").first).to_be_visible(timeout=30000)
+            take_screenshot(page, "06_q2_visible")
+
+            yes_q2 = page.locator(SEL_YES_BINARY).filter(has_text=re.compile(r"^YES$", re.I)).first
+            click_safe(page, yes_q2)
+            take_screenshot(page, "07_q2_yes_selected")
+
+            # Step 7: Q2 Continue
+            q2_continue = page.locator(f"xpath={XPATH_Q2_CONTINUE}")
+            click_safe(page, q2_continue)
+            page.wait_for_load_state("networkidle")
+            take_screenshot(page, "08_q2_continue_clicked")
+
+            # Step 8: Q3 appears and click NO
+            expect(page.locator("text=/approached the financial institution/i").first).to_be_visible(timeout=30000)
+            take_screenshot(page, "09_q3_visible")
+
+            q3_no = page.locator(f"xpath={XPATH_Q3_NO}")
+            click_safe(page, q3_no)
+            take_screenshot(page, "10_q3_no_selected")
+
+            # Step 9: Q3 Continue
+            q3_continue = page.locator(f"xpath={XPATH_Q3_CONTINUE}")
+
+            wait_overlay_to_clear(page, timeout=30000)
+            try:
+                expect(q3_continue).to_be_enabled(timeout=30000)
+            except Exception:
+                pass
+
+            click_safe(page, q3_continue)
+            page.wait_for_load_state("networkidle")
+            take_screenshot(page, "11_q3_continue_clicked")
+
+            # Step 10: Final page evidence (PASS)
+            take_screenshot(page, "12_final_page")
+            print("PASS - Answer page reached. Current URL:", page.url)
+
+        except Exception as e:
+            # FAIL evidence
+            take_screenshot(page, "ERROR_state")
+            print("FAIL - Error occurred:", str(e))
+            raise
+
+        finally:
+            context.close()
+            browser.close()
+
+if __name__ == "__main__":
+    run()

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Virtual environment
+venv/
+.venv/
+
+# Test artifacts / reports
+reports/
+screenshots/
+allure-results/
+*.log
+
+# Scratch / local-only files
+api_response.json
+api_test_scratch.py
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
