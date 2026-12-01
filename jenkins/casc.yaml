@@ -1,0 +1,60 @@
+# Jenkins Configuration as Code: admin user, Allure tool, and the MAS-POM jobs.
+jenkins:
+  systemMessage: "MAS-POM local Jenkins"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+tool:
+  allure:
+    installations:
+      - name: "allure"
+        home: "/opt/allure"
+
+jobs:
+  - script: |
+      // Builds main from GitHub (what's been pushed).
+      pipelineJob('mas-pom') {
+        description('MAS-POM Playwright suite - GitHub main')
+        parameters {
+          choiceParam('ENV', ['prod', 'staging'], 'Target environment')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/Prasanth2605/mas-pom.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }
+
+      // Builds the local clone mounted at /repo (committed changes, no push needed).
+      pipelineJob('mas-pom-local') {
+        description('MAS-POM Playwright suite - local repo (committed HEAD)')
+        parameters {
+          choiceParam('ENV', ['prod', 'staging'], 'Target environment')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///repo') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }

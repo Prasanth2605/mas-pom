@@ -22,3 +22,6 @@ api_test_scratch.py
 .DS_Store
 .vscode/
 .idea/
+
+# Local Jenkins secrets
+jenkins/.env
